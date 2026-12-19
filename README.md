@@ -11,6 +11,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `notify` | Toast notification Windows (penanda tugas panjang selesai) |
 | `clipboard_read` | Baca clipboard (teks) |
 | `clipboard_write` | Tulis clipboard |
+| `disk_usage` | Ruang disk per drive (free / total GB) |
 | `list_ports` | Port TCP yang listen + proses pemiliknya (opsional filter `port`) |
 | `kill_port` | Matikan proses yang listen di port tertentu ("port already in use") |
 

@@ -16,7 +16,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'kill_port', 'list_ports', 'notify']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'kill_port', 'list_ports', 'notify']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -30,6 +30,10 @@ console.log('clipboard roundtrip ok (clipboard asli dikembalikan)');
 const ports = (await client.callTool({ name: 'list_ports', arguments: {} })).content[0].text;
 assert.match(ports, /\d+\s+\S+ \(pid \d+\)/, 'list_ports harus menemukan minimal satu listener (mis. RDP/9router)');
 console.log('list_ports ok, contoh:\n' + ports.split('\n').slice(0, 5).join('\n'));
+
+const disk = (await client.callTool({ name: 'disk_usage', arguments: {} })).content[0].text;
+assert.match(disk, /[A-Z]:\s+\d/, 'disk_usage harus menampilkan minimal satu drive');
+console.log('disk_usage ok:\n' + disk);
 
 const notify = await client.callTool({ name: 'notify', arguments: { title: 'mcp-winutils', message: 'Smoke test lolos' } });
 assert.equal(notify.content[0].text, 'notified: mcp-winutils');

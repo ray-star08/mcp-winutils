@@ -100,6 +100,24 @@ $text.Length`);
   );
 
   server.registerTool(
+    'disk_usage',
+    {
+      title: 'Disk usage',
+      description: 'Ruang disk per drive (free / total GB).',
+      inputSchema: z.object({})
+    },
+    async () => {
+      const raw = await ps(`
+$out = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { [pscustomobject]@{ drive = $_.DeviceID; freeGB = [math]::Round($_.FreeSpace / 1GB, 1); sizeGB = [math]::Round($_.Size / 1GB, 1) } } | Sort-Object drive)
+ConvertTo-Json -InputObject $out -Compress`);
+      const parsed = JSON.parse(raw || '[]');
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      if (rows.length === 0) return ok('(tidak ada drive tetap)');
+      return ok(rows.map((d) => `${d.drive} ${String(d.freeGB).padStart(6)} / ${String(d.sizeGB).padStart(6)} GB free`).join('\n'));
+    }
+  );
+
+  server.registerTool(
     'list_ports',
     {
       title: 'List listening TCP ports',
