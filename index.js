@@ -16,7 +16,8 @@ const psVar = (name, value) =>
 
 function ps(script) {
   return new Promise((resolve, reject) => {
-    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    // $ProgressPreference: cegah stream CLIXML kotor di stderr (PS agresif soal progress).
+    const encoded = Buffer.from("$ProgressPreference='SilentlyContinue';" + script, 'utf16le').toString('base64');
     execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
@@ -114,6 +115,30 @@ ConvertTo-Json -InputObject $out -Compress`);
       const rows = Array.isArray(parsed) ? parsed : [parsed];
       if (rows.length === 0) return ok('(tidak ada drive tetap)');
       return ok(rows.map((d) => `${d.drive} ${String(d.freeGB).padStart(6)} / ${String(d.sizeGB).padStart(6)} GB free`).join('\n'));
+    }
+  );
+
+  server.registerTool(
+    'focus_window',
+    {
+      title: 'Focus window',
+      description: 'Bawa window ke depan berdasarkan sebagian judulnya (case-insensitive). Berguna sebelum screenshot atau aksi yang butuh window tertentu aktif.',
+      inputSchema: z.object({ title: z.string().describe('Bagian judul window yang dicari, mis. "Notepad"') })
+    },
+    async ({ title }) => {
+      const raw = await ps(`
+${psVar('needle', title)}
+Add-Type -Namespace Win32 -Name Foreground -MemberDefinition '
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);'
+$p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*$needle*" } | Select-Object -First 1
+if (-not $p) { 'NOT_FOUND' } else {
+  [Win32.Foreground]::ShowWindowAsync($p.MainWindowHandle, 9) | Out-Null
+  [Win32.Foreground]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+  "$($p.ProcessName) :: $($p.MainWindowTitle)"
+}`);
+      if (raw === 'NOT_FOUND') return fail(`tidak ada window dengan judul mengandung "${title}"`);
+      return ok(`focused: ${raw}`);
     }
   );
 

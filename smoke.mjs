@@ -1,8 +1,11 @@
 // Smoke test e2e: spawn server lewat stdio, panggil semua tool, verifikasi hasil.
 // Jalankan: npm run smoke
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+
+const ps = (script) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from("$ProgressPreference='SilentlyContinue';" + script, 'utf16le').toString('base64')], { encoding: 'utf8' });
 
 const transport = new StdioClientTransport({
   command: process.execPath,
@@ -16,7 +19,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'kill_port', 'list_ports', 'notify']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'list_ports', 'notify']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -34,6 +37,16 @@ console.log('list_ports ok, contoh:\n' + ports.split('\n').slice(0, 5).join('\n'
 const disk = (await client.callTool({ name: 'disk_usage', arguments: {} })).content[0].text;
 assert.match(disk, /[A-Z]:\s+\d/, 'disk_usage harus menampilkan minimal satu drive');
 console.log('disk_usage ok:\n' + disk);
+
+// Window positif: bikin notepad sendiri biar tidak mencuri fokus window user.
+ps('Start-Process notepad');
+await new Promise((r) => setTimeout(r, 1500));
+const focused = await client.callTool({ name: 'focus_window', arguments: { title: 'Notepad' } });
+assert.match(focused.content[0].text, /focused: notepad/i, 'focus_window harus menemukan notepad');
+const missing = await client.callTool({ name: 'focus_window', arguments: { title: 'judul-tidak-ada-xyz-123' } });
+assert.equal(missing.isError, true, 'judul tidak ada harus isError');
+ps('Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue');
+console.log('focus_window ok (positif + negatif)');
 
 const notify = await client.callTool({ name: 'notify', arguments: { title: 'mcp-winutils', message: 'Smoke test lolos' } });
 assert.equal(notify.content[0].text, 'notified: mcp-winutils');

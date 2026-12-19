@@ -12,6 +12,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `clipboard_read` | Baca clipboard (teks) |
 | `clipboard_write` | Tulis clipboard |
 | `disk_usage` | Ruang disk per drive (free / total GB) |
+| `focus_window` | Bawa window ke depan berdasarkan judul |
 | `list_ports` | Port TCP yang listen + proses pemiliknya (opsional filter `port`) |
 | `kill_port` | Matikan proses yang listen di port tertentu ("port already in use") |
 
