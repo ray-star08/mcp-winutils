@@ -15,6 +15,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `focus_window` | Bawa window ke depan berdasarkan judul |
 | `list_ports` | Port TCP yang listen + proses pemiliknya (opsional filter `port`) |
 | `kill_port` | Matikan proses yang listen di port tertentu ("port already in use") |
+| `kill_process` | Matikan proses berdasarkan nama (mis. zombie sisa test; opsi `force`) |
 
 ## Jalan
 
@@ -36,3 +37,4 @@ npm run smoke   # e2e: spawn server, panggil semua tool
 
 - Output PowerShell di-encode base64 karena PowerShell 5.1 menulis stdout pakai codepage sistem, bukan UTF-8.
 - `kill_port` hanya menyentuh proses yang benar-benar listen di port itu.
+- `kill_process` mencocokkan nama persis (case-insensitive, akhiran `.exe` opsional) tanpa wildcard, supaya tidak salah kill massal.
