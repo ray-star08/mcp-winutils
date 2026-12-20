@@ -196,6 +196,49 @@ if (@(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction Silentl
     }
   );
 
+  server.registerTool(
+    'kill_process',
+    {
+      title: 'Kill process by name',
+      description: 'Matikan semua proses dengan nama tertentu (mis. `node` zombie sisa test yang tidak listen di port). Nama dicocokkan persis, case-insensitive (akhiran .exe opsional), tanpa wildcard — mencegah kill massal tak sengaja. Untuk proses yang listen di port, pakai kill_port.',
+      inputSchema: z.object({
+        name: z.string().min(1).describe('Nama proses persis, mis. "node" atau "notepad.exe"'),
+        force: z.boolean().optional().describe('Pakai Stop-Process -Force')
+      })
+    },
+    async ({ name, force }) => {
+      const target = name.replace(/\.exe$/i, '');
+      const raw = await ps(`
+${psVar('needle', target)}
+$needle = [System.Management.Automation.WildcardPattern]::Escape($needle)
+$targets = @(Get-Process -Name $needle -ErrorAction SilentlyContinue)
+if ($targets.Count -eq 0) { 'NONE'; exit 0 }
+$out = @($targets | ForEach-Object {
+  $p = $_
+  $path = $null
+  try { $path = $p.Path } catch { }
+  try {
+    Stop-Process -Id $p.Id${force ? ' -Force' : ''} -ErrorAction Stop
+    [pscustomobject]@{ pid = [int]$p.Id; name = $p.ProcessName; path = $path; killed = $true; error = $null }
+  } catch {
+    [pscustomobject]@{ pid = [int]$p.Id; name = $p.ProcessName; path = $path; killed = $false; error = $_.Exception.Message }
+  }
+})
+ConvertTo-Json -InputObject $out -Compress`);
+      if (raw === 'NONE') return fail(`tidak ada proses bernama "${target}"`);
+      const parsed = JSON.parse(raw || '[]');
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      const line = (r) => `${r.pid} ${r.name}${r.path ? ` \u2014 ${r.path}` : ''}`;
+      const killed = rows.filter((r) => r.killed);
+      const failed = rows.filter((r) => !r.killed);
+      const parts = [`killed ${killed.length}/${rows.length}:`];
+      if (killed.length) parts.push('  ' + killed.map(line).join('\n  '));
+      if (failed.length) parts.push('gagal:\n  ' + failed.map((r) => `${line(r)} (${r.error})`).join('\n  '));
+      const text = parts.join('\n');
+      return killed.length ? ok(text) : fail(text);
+    }
+  );
+
   return server;
 }
 
