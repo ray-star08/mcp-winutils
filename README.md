@@ -9,7 +9,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | Tool | Fungsi |
 |------|--------|
 | `notify` | Toast notification Windows (penanda tugas panjang selesai) |
-| `clipboard_read` | Baca clipboard (teks) |
+| `clipboard_read` | Baca clipboard: teks, atau metadata gambar (opsional `save_to` untuk simpan ke file) |
 | `clipboard_write` | Tulis clipboard |
 | `disk_usage` | Ruang disk per drive (free / total GB) |
 | `focus_window` | Bawa window ke depan berdasarkan judul |
@@ -38,3 +38,4 @@ npm run smoke   # e2e: spawn server, panggil semua tool
 - Output PowerShell di-encode base64 karena PowerShell 5.1 menulis stdout pakai codepage sistem, bukan UTF-8.
 - `kill_port` hanya menyentuh proses yang benar-benar listen di port itu.
 - `kill_process` mencocokkan nama persis (case-insensitive, akhiran `.exe` opsional) tanpa wildcard, supaya tidak salah kill massal.
+- `clipboard_read` mendeteksi gambar di clipboard (mis. Win+Shift+S): laporan dimensi + ukuran, bisa simpan file lewat `save_to`.
