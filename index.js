@@ -72,16 +72,60 @@ $n = [Windows.UI.Notifications.ToastNotification]::new($t)
     'clipboard_read',
     {
       title: 'Read clipboard',
-      description: 'Baca isi clipboard (teks).',
-      inputSchema: z.object({})
+      description: 'Baca isi clipboard: teks, atau metadata gambar (mis. hasil Win+Shift+S) dengan parameter save_to opsional untuk menyimpannya ke file.',
+      inputSchema: z.object({
+        save_to: z.string().optional().describe('Untuk clipboard berisi gambar: path file tujuan .png/.jpg/.bmp (default .png). Diabaikan kalau clipboard berisi teks.')
+      })
     },
-    async () => {
-      const raw = await ps(
-        `$t = Get-Clipboard -Raw -ErrorAction SilentlyContinue
-if ($null -eq $t) { '' } else { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) }`
-      );
-      const text = raw ? Buffer.from(raw, 'base64').toString('utf8') : '';
-      return ok(text === '' ? '(clipboard kosong)' : text);
+    async ({ save_to }) => {
+      const raw = await ps(`
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+${save_to ? psVar('savePath', save_to) : '$savePath = $null'}
+$img = $null
+try { $img = [System.Windows.Forms.Clipboard]::GetImage() } catch { }
+if ($img) {
+  $w = $img.Width
+  $h = $img.Height
+  $fmtNames = @()
+  try { $fmtNames = @([System.Windows.Forms.Clipboard]::GetDataObject().GetFormats() | Where-Object { $_ -like '*bitmap*' -or $_ -like '*png*' -or $_ -like '*image*' -or $_ -like '*dib*' }) } catch { }
+  $ms = New-Object System.IO.MemoryStream
+  $img.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+  $pngBytes = $ms.Length
+  $ms.Dispose()
+  $saved = $null
+  $saveErr = $null
+  if ($savePath) {
+    try {
+      $full = [System.IO.Path]::GetFullPath($savePath)
+      $ext = [System.IO.Path]::GetExtension($full).ToLowerInvariant()
+      $ifmt = [System.Drawing.Imaging.ImageFormat]::Png
+      if ($ext -eq '.jpg' -or $ext -eq '.jpeg') { $ifmt = [System.Drawing.Imaging.ImageFormat]::Jpeg }
+      elseif ($ext -eq '.bmp') { $ifmt = [System.Drawing.Imaging.ImageFormat]::Bmp }
+      $img.Save($full, $ifmt)
+      $saved = $full
+    } catch { $saveErr = $_.Exception.Message }
+  }
+  $img.Dispose()
+  ConvertTo-Json -InputObject ([pscustomobject]@{ kind = 'image'; formats = @($fmtNames); width = $w; height = $h; pngBytes = [long]$pngBytes; saved = $saved; saveError = $saveErr }) -Compress
+  exit 0
+}
+$t = Get-Clipboard -Raw -ErrorAction SilentlyContinue
+if ($null -eq $t -or $t -eq '') { 'EMPTY'; exit 0 }
+if ($savePath) { 'SAVE_NONIMAGE'; exit 0 }
+ConvertTo-Json -InputObject ([pscustomobject]@{ kind = 'text'; b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) }) -Compress`);
+      if (raw === 'EMPTY') return ok('(clipboard kosong \u2014 tidak ada teks atau gambar)');
+      if (raw === 'SAVE_NONIMAGE') return fail('clipboard berisi teks, bukan gambar \u2014 save_to hanya berlaku untuk gambar (baca teks tanpa save_to)');
+      const data = JSON.parse(raw);
+      if (data.kind === 'text') return ok(Buffer.from(data.b64, 'base64').toString('utf8'));
+      const kb = data.pngBytes / 1024;
+      const size = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
+      const fmts = data.formats || [];
+      const lines = [`gambar: ${data.width}x${data.height}, ~${size} sebagai png${fmts.length ? ` (format clipboard: ${fmts.join(', ')})` : ''}`];
+      if (data.saved) lines.push(`disimpan: ${data.saved}`);
+      else if (data.saveError) lines.push(`gagal simpan: ${data.saveError}`);
+      else lines.push('(pakai save_to untuk menyimpan ke file)');
+      return ok(lines.join('\n'));
     }
   );
 

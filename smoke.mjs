@@ -2,6 +2,9 @@
 // Jalankan: npm run smoke
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
@@ -27,8 +30,37 @@ const weird = 'uji "quote" \'single\' baris2\nunicode: \u65e5\u672c\u8a9e \u2713
 await client.callTool({ name: 'clipboard_write', arguments: { text: weird } });
 const read = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
 assert.equal(read, weird, 'clipboard roundtrip harus persis sama');
-await client.callTool({ name: 'clipboard_write', arguments: { text: original === '(clipboard kosong)' ? '' : original } });
+const restoreText = original.startsWith('(clipboard kosong') ? '' : original;
+await client.callTool({ name: 'clipboard_write', arguments: { text: restoreText } });
 console.log('clipboard roundtrip ok (clipboard asli dikembalikan)');
+
+// clipboard_read: gambar (meta + save_to PNG), clipboard kosong, save_to saat teks.
+ps(`Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing
+$bmp = New-Object System.Drawing.Bitmap 40, 30
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear([System.Drawing.Color]::Red)
+$g.Dispose()
+[System.Windows.Forms.Clipboard]::SetImage($bmp)
+$bmp.Dispose()`);
+const shot = join(tmpdir(), 'mcp-winutils-smoke-shot.png');
+rmSync(shot, { force: true });
+const imgMeta = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
+assert.match(imgMeta, /gambar: 40x30/, 'clipboard_read harus melaporkan dimensi gambar');
+assert.match(imgMeta, /save_to/, 'tanpa save_to harus menyarankan save_to');
+const imgSaved = (await client.callTool({ name: 'clipboard_read', arguments: { save_to: shot } })).content[0].text;
+assert.match(imgSaved, /disimpan: /, 'save_to harus melaporkan file tersimpan');
+const png = readFileSync(shot);
+assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'file tersimpan harus PNG valid');
+ps(`Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Clipboard]::Clear()`);
+const emptied = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
+assert.match(emptied, /clipboard kosong/, 'clipboard kosong harus pesan jelas');
+await client.callTool({ name: 'clipboard_write', arguments: { text: 'halo' } });
+const nonImage = await client.callTool({ name: 'clipboard_read', arguments: { save_to: shot } });
+assert.equal(nonImage.isError, true, 'save_to saat clipboard teks harus isError');
+await client.callTool({ name: 'clipboard_write', arguments: { text: restoreText } });
+rmSync(shot, { force: true });
+console.log('clipboard_read ok (gambar 40x30 + save_to PNG + kosong + non-gambar)');
 
 const ports = (await client.callTool({ name: 'list_ports', arguments: {} })).content[0].text;
 assert.match(ports, /\d+\s+\S+ \(pid \d+\)/, 'list_ports harus menemukan minimal satu listener (mis. RDP/9router)');
