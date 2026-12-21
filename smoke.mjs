@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'notify']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -79,6 +79,18 @@ const missing = await client.callTool({ name: 'focus_window', arguments: { title
 assert.equal(missing.isError, true, 'judul tidak ada harus isError');
 ps('Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue');
 console.log('focus_window ok (positif + negatif)');
+
+// list_windows: notepad harus kelihatan; filter kena; filter kosong pesan jelas.
+ps('Start-Process notepad');
+await new Promise((r) => setTimeout(r, 1500));
+const wins = (await client.callTool({ name: 'list_windows', arguments: {} })).content[0].text;
+assert.match(wins, /notepad/i, 'list_windows harus melihat notepad yang baru dibuka');
+const winsFiltered = (await client.callTool({ name: 'list_windows', arguments: { title: 'NotePad' } })).content[0].text;
+assert.match(winsFiltered, /notepad/i, 'filter judul harus menemukan notepad');
+const winsNone = (await client.callTool({ name: 'list_windows', arguments: { title: 'judul-tidak-ada-xyz-123' } })).content[0].text;
+assert.match(winsNone, /tidak ada window/, 'filter tanpa hasil harus pesan jelas');
+ps('Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue');
+console.log('list_windows ok (daftar + filter + kosong)');
 
 // kill_process: bunuh notepad lewat nama (plus akhiran .exe), lalu kasus negatif.
 ps('Start-Process notepad');

@@ -187,6 +187,29 @@ if (-not $p) { 'NOT_FOUND' } else {
   );
 
   server.registerTool(
+    'list_windows',
+    {
+      title: 'List open windows',
+      description: 'Daftar window yang lagi terbuka (pid, proses, judul), buat cek window mana yang mau di-focus. Opsional filter substring judul (case-insensitive).',
+      inputSchema: z.object({
+        title: z.string().optional().describe('Filter substring judul window (case-insensitive)')
+      })
+    },
+    async ({ title }) => {
+      const raw = await ps(`
+${title ? psVar('needle', title) : '$needle = $null'}
+$wins = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | Sort-Object ProcessName)
+if ($needle) { $wins = @($wins | Where-Object { $_.MainWindowTitle -like "*$needle*" }) }
+$out = @($wins | ForEach-Object { [pscustomobject]@{ pid = [int]$_.Id; process = $_.ProcessName; title = $_.MainWindowTitle } })
+ConvertTo-Json -InputObject $out -Compress`);
+      const parsed = JSON.parse(raw || '[]');
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      if (rows.length === 0) return ok(title ? `(tidak ada window dengan judul mengandung "${title}")` : '(tidak ada window terbuka)');
+      return ok(rows.map((r) => `${String(r.pid).padStart(7)}  ${r.process}: ${r.title}`).join('\n'));
+    }
+  );
+
+  server.registerTool(
     'list_ports',
     {
       title: 'List listening TCP ports',
