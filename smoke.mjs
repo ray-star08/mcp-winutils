@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'top_processes']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -100,6 +100,16 @@ assert.match(killed.content[0].text, /killed 1\/1[\s\S]*notepad/i, 'kill_process
 const zombie = await client.callTool({ name: 'kill_process', arguments: { name: 'proses-tidak-ada-xyz-123' } });
 assert.equal(zombie.isError, true, 'nama proses tidak ada harus isError');
 console.log('kill_process ok (notepad.exe dibunuh lewat nama + kasus negatif)');
+
+// top_processes: default (>= 5 baris), count=3 tepat 3 baris, urut memori desc.
+const top = (await client.callTool({ name: 'top_processes', arguments: {} })).content[0].text;
+assert.ok(top.trim().split('\n').length >= 5, 'top_processes default harus >= 5 baris');
+const top3 = (await client.callTool({ name: 'top_processes', arguments: { count: 3 } })).content[0].text;
+const top3Lines = top3.trim().split('\n');
+assert.equal(top3Lines.length, 3, 'count=3 harus tepat 3 baris');
+const mems = top3Lines.map((l) => parseFloat(l.trim()));
+assert.deepEqual(mems, [...mems].sort((a, b) => b - a), 'baris harus urut memori menurun');
+console.log('top_processes ok (default + count=3 + urut desc)');
 
 const notify = await client.callTool({ name: 'notify', arguments: { title: 'mcp-winutils', message: 'Smoke test lolos' } });
 assert.equal(notify.content[0].text, 'notified: mcp-winutils');

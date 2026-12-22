@@ -17,6 +17,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `list_windows` | Daftar window terbuka (pid, proses, judul; opsional filter judul) |
 | `kill_port` | Matikan proses yang listen di port tertentu ("port already in use") |
 | `kill_process` | Matikan proses berdasarkan nama (mis. zombie sisa test; opsi `force`) |
+| `top_processes` | Proses paling boros memori (opsional `count`, default 10) |
 
 ## Jalan
 

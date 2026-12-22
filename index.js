@@ -306,6 +306,27 @@ ConvertTo-Json -InputObject $out -Compress`);
     }
   );
 
+  server.registerTool(
+    'top_processes',
+    {
+      title: 'Top processes by memory',
+      description: 'Daftar proses paling boros memori (working set) urut dari terbesar — cek cepat saat PC lemot, sebelum memutuskan kill_process.',
+      inputSchema: z.object({
+        count: z.number().int().min(1).max(50).optional().describe('Jumlah baris (default 10, maks 50)')
+      })
+    },
+    async ({ count }) => {
+      const n = count ?? 10;
+      const raw = await ps(`
+$out = @(Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First ${n} | ForEach-Object { [pscustomobject]@{ pid = [int]$_.Id; process = $_.ProcessName; memMB = [math]::Round($_.WorkingSet64 / 1MB, 1) } })
+ConvertTo-Json -InputObject $out -Compress`);
+      const parsed = JSON.parse(raw || '[]');
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      if (rows.length === 0) return ok('(tidak ada proses)');
+      return ok(rows.map((r) => `${String(r.memMB).padStart(8)} MB  ${String(r.pid).padStart(6)}  ${r.process}`).join('\n'));
+    }
+  );
+
   return server;
 }
 
