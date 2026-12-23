@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'top_processes']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'system_info', 'top_processes']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -69,6 +69,14 @@ console.log('list_ports ok, contoh:\n' + ports.split('\n').slice(0, 5).join('\n'
 const disk = (await client.callTool({ name: 'disk_usage', arguments: {} })).content[0].text;
 assert.match(disk, /[A-Z]:\s+\d/, 'disk_usage harus menampilkan minimal satu drive');
 console.log('disk_usage ok:\n' + disk);
+
+// system_info: laporan OS/CPU/RAM/uptime harus muncul.
+const sysinfo = (await client.callTool({ name: 'system_info', arguments: {} })).content[0].text;
+assert.match(sysinfo, /OS: /, 'system_info harus melaporkan OS');
+assert.match(sysinfo, /CPU: .*\(\d+C\/\d+T\)/, 'system_info harus melaporkan CPU + core/thread');
+assert.match(sysinfo, /RAM: .*\(free .* GB\)/, 'system_info harus melaporkan RAM total + free');
+assert.match(sysinfo, /uptime: \d+d \d+h/, 'system_info harus melaporkan uptime');
+console.log('system_info ok:\n' + sysinfo.split('\n').slice(0, 2).join('\n'));
 
 // Window positif: bikin notepad sendiri biar tidak mencuri fokus window user.
 ps('Start-Process notepad');

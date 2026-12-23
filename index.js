@@ -163,6 +163,43 @@ ConvertTo-Json -InputObject $out -Compress`);
   );
 
   server.registerTool(
+    'system_info',
+    {
+      title: 'System info',
+      description: 'Ringkasan mesin: OS, CPU, RAM, GPU, uptime + waktu boot. Buat cek spesifikasi/kondisi cepat tanpa buka Settings atau Task Manager.',
+      inputSchema: z.object({})
+    },
+    async () => {
+      const raw = await ps(`
+$os = Get-CimInstance Win32_OperatingSystem
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
+ConvertTo-Json -InputObject ([pscustomobject]@{
+  os = $os.Caption
+  osVersion = "$($os.Version) build $($os.BuildNumber)"
+  cpu = "$($cpu.Name)".Trim()
+  cores = [int]$cpu.NumberOfCores
+  threads = [int]$cpu.NumberOfLogicalProcessors
+  ramTotalGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+  ramFreeGB = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
+  gpus = $gpus
+  bootTime = $os.LastBootUpTime.ToString('s')
+}) -Compress`);
+      const d = JSON.parse(raw);
+      const boot = new Date(d.bootTime);
+      const upH = Math.max(0, Math.floor((Date.now() - boot.getTime()) / 3600000));
+      const lines = [
+        `OS: ${d.os} (${d.osVersion})`,
+        `CPU: ${d.cpu} (${d.cores}C/${d.threads}T)`,
+        `RAM: ${d.ramTotalGB} GB (free ${d.ramFreeGB} GB)`,
+        `GPU: ${d.gpus.length ? d.gpus.join(', ') : '(tidak terdeteksi)'}`,
+        `uptime: ${Math.floor(upH / 24)}d ${upH % 24}h (boot ${d.bootTime.replace('T', ' ')})`
+      ];
+      return ok(lines.join('\n'));
+    }
+  );
+
+  server.registerTool(
     'focus_window',
     {
       title: 'Focus window',
