@@ -12,6 +12,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `clipboard_read` | Baca clipboard: teks, atau metadata gambar (opsional `save_to` untuk simpan ke file) |
 | `clipboard_write` | Tulis clipboard |
 | `disk_usage` | Ruang disk per drive (free / total GB) |
+| `system_info` | Ringkasan mesin: OS, CPU (core/thread), RAM, GPU, uptime |
 | `focus_window` | Bawa window ke depan berdasarkan judul |
 | `list_ports` | Port TCP yang listen + proses pemiliknya (opsional filter `port`) |
 | `list_windows` | Daftar window terbuka (pid, proses, judul; opsional filter judul) |
