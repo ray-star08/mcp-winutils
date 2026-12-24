@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'system_info', 'top_processes']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'screenshot', 'system_info', 'top_processes']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -61,6 +61,19 @@ assert.equal(nonImage.isError, true, 'save_to saat clipboard teks harus isError'
 await client.callTool({ name: 'clipboard_write', arguments: { text: restoreText } });
 rmSync(shot, { force: true });
 console.log('clipboard_read ok (gambar 40x30 + save_to PNG + kosong + non-gambar)');
+
+// screenshot: PNG seluruh layar ke file temp, header valid, format balikan, ext negatif.
+const shotFile = join(tmpdir(), 'mcp-winutils-smoke-screenshot.png');
+rmSync(shotFile, { force: true });
+const shotRes = (await client.callTool({ name: 'screenshot', arguments: { save_to: shotFile } })).content[0].text;
+assert.match(shotRes, /screenshot: \d+x\d+ -> .+ \(\d+\.\d+ MB\)/, 'screenshot harus melaporkan dimensi + path + ukuran');
+const shotPng = readFileSync(shotFile);
+assert.deepEqual([...shotPng.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'file screenshot harus PNG valid');
+assert.ok(shotPng.length > 1000, 'PNG screenshot harus berisi data layar');
+const shotExt = await client.callTool({ name: 'screenshot', arguments: { save_to: shotFile.replace('.png', '.jpg') } });
+assert.equal(shotExt.isError, true, 'save_to non-png harus isError');
+rmSync(shotFile, { force: true });
+console.log('screenshot ok (png valid + dimensi + ext negatif)');
 
 const ports = (await client.callTool({ name: 'list_ports', arguments: {} })).content[0].text;
 assert.match(ports, /\d+\s+\S+ \(pid \d+\)/, 'list_ports harus menemukan minimal satu listener (mis. RDP/9router)');

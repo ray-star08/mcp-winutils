@@ -11,6 +11,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `notify` | Toast notification Windows (penanda tugas panjang selesai) |
 | `clipboard_read` | Baca clipboard: teks, atau metadata gambar (opsional `save_to` untuk simpan ke file) |
 | `clipboard_write` | Tulis clipboard |
+| `screenshot` | Tangkap seluruh layar ke PNG (opsional `save_to`) |
 | `disk_usage` | Ruang disk per drive (free / total GB) |
 | `system_info` | Ringkasan mesin: OS, CPU (core/thread), RAM, GPU, uptime |
 | `focus_window` | Bawa window ke depan berdasarkan judul |
