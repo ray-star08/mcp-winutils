@@ -145,6 +145,38 @@ $text.Length`);
   );
 
   server.registerTool(
+    'screenshot',
+    {
+      title: 'Screenshot desktop',
+      description: 'Tangkap seluruh layar (semua monitor) sebagai PNG. Opsional save_to; tanpa itu file dibuat di %TEMP% dengan nama ber-cap waktu. Balikannya dimensi + path + ukuran — agent bisa langsung baca file PNG-nya.',
+      inputSchema: z.object({
+        save_to: z.string().optional().describe('Path file tujuan .png (default: %TEMP%\\mcp-winutils-shot-<waktu>.png)')
+      })
+    },
+    async ({ save_to }) => {
+      const raw = await ps(`
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+${save_to ? psVar('savePath', save_to) : '$savePath = $null'}
+if (-not $savePath) { $savePath = Join-Path $env:TEMP ('mcp-winutils-shot-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.png') }
+$full = [System.IO.Path]::GetFullPath($savePath)
+if (-not $full.ToLowerInvariant().EndsWith('.png')) { 'BAD_EXT'; exit 0 }
+$bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+$g.Dispose()
+$bmp.Save($full, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+ConvertTo-Json -InputObject ([pscustomobject]@{ path = $full; width = [int]$bounds.Width; height = [int]$bounds.Height; bytes = [long](Get-Item $full).Length }) -Compress`);
+      if (raw === 'BAD_EXT') return fail('save_to harus berakhiran .png');
+      const d = JSON.parse(raw);
+      const mb = d.bytes / 1024 / 1024;
+      return ok(`screenshot: ${d.width}x${d.height} -> ${d.path} (${mb.toFixed(2)} MB)`);
+    }
+  );
+
+  server.registerTool(
     'disk_usage',
     {
       title: 'Disk usage',
