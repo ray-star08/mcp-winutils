@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'screenshot', 'system_info', 'top_processes']);
+assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'notify', 'screenshot', 'screenshot_window', 'system_info', 'top_processes']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -74,6 +74,21 @@ const shotExt = await client.callTool({ name: 'screenshot', arguments: { save_to
 assert.equal(shotExt.isError, true, 'save_to non-png harus isError');
 rmSync(shotFile, { force: true });
 console.log('screenshot ok (png valid + dimensi + ext negatif)');
+
+// screenshot_window: notepad dibuka → PNG window valid + info; judul tidak ada = error.
+ps('Start-Process notepad');
+await new Promise((r) => setTimeout(r, 1500));
+const winFile = join(tmpdir(), 'mcp-winutils-smoke-win.png');
+rmSync(winFile, { force: true });
+const winShot = (await client.callTool({ name: 'screenshot_window', arguments: { title: 'Notepad', save_to: winFile } })).content[0].text;
+assert.match(winShot, /window shot: \d+x\d+ -> .+ \[notepad:/i, 'screenshot_window harus melaporkan window notepad');
+const winPng = readFileSync(winFile);
+assert.deepEqual([...winPng.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'PNG window valid');
+const winMissing = await client.callTool({ name: 'screenshot_window', arguments: { title: 'judul-tidak-ada-xyz-123' } });
+assert.equal(winMissing.isError, true, 'judul tidak ada harus isError');
+ps('Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue');
+rmSync(winFile, { force: true });
+console.log('screenshot_window ok (notepad PNG + negatif)');
 
 const ports = (await client.callTool({ name: 'list_ports', arguments: {} })).content[0].text;
 assert.match(ports, /\d+\s+\S+ \(pid \d+\)/, 'list_ports harus menemukan minimal satu listener (mis. RDP/9router)');

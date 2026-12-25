@@ -177,6 +177,56 @@ ConvertTo-Json -InputObject ([pscustomobject]@{ path = $full; width = [int]$boun
   );
 
   server.registerTool(
+    'screenshot_window',
+    {
+      title: 'Screenshot a window',
+      description: 'Tangkap satu window (cari lewat sebagian judul) ke PNG: window dibawa ke depan dulu, lalu region-nya difoto. Opsional save_to (default %TEMP%).',
+      inputSchema: z.object({
+        title: z.string().describe('Bagian judul window, mis. "Notepad"'),
+        save_to: z.string().optional().describe('Path file tujuan .png (default: %TEMP%\\mcp-winutils-win-<waktu>.png)')
+      })
+    },
+    async ({ title, save_to }) => {
+      const raw = await ps(`
+${psVar('needle', title)}
+${save_to ? psVar('savePath', save_to) : '$savePath = $null'}
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -Namespace Win32 -Name W -MemberDefinition '
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+[StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);'
+$p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*$needle*" } | Select-Object -First 1
+if (-not $p) { 'NOT_FOUND'; exit 0 }
+[Win32.W]::ShowWindowAsync($p.MainWindowHandle, 9) | Out-Null
+[Win32.W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+Start-Sleep -Milliseconds 400
+$rect = New-Object Win32.W+RECT
+[Win32.W]::GetWindowRect($p.MainWindowHandle, [ref]$rect) | Out-Null
+$w = $rect.Right - $rect.Left
+$h = $rect.Bottom - $rect.Top
+if ($w -le 0 -or $h -le 0) { 'BAD_RECT'; exit 0 }
+if (-not $savePath) { $savePath = Join-Path $env:TEMP ('mcp-winutils-win-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.png') }
+$full = [System.IO.Path]::GetFullPath($savePath)
+if (-not $full.ToLowerInvariant().EndsWith('.png')) { 'BAD_EXT'; exit 0 }
+$bmp = New-Object System.Drawing.Bitmap $w, $h
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, (New-Object System.Drawing.Size $w, $h))
+$g.Dispose()
+$bmp.Save($full, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+ConvertTo-Json -InputObject ([pscustomobject]@{ path = $full; width = [int]$w; height = [int]$h; bytes = [long](Get-Item $full).Length; process = $p.ProcessName; windowTitle = $p.MainWindowTitle }) -Compress`);
+      if (raw === 'NOT_FOUND') return fail(`tidak ada window dengan judul mengandung "${title}"`);
+      if (raw === 'BAD_RECT') return fail('window tidak punya area yang bisa difoto');
+      if (raw === 'BAD_EXT') return fail('save_to harus berakhiran .png');
+      const d = JSON.parse(raw);
+      const mb = d.bytes / 1024 / 1024;
+      return ok(`window shot: ${d.width}x${d.height} -> ${d.path} (${mb.toFixed(2)} MB)  [${d.process}: ${d.windowTitle}]`);
+    }
+  );
+
+  server.registerTool(
     'disk_usage',
     {
       title: 'Disk usage',
