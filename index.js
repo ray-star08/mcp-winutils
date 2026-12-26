@@ -145,6 +145,27 @@ $text.Length`);
   );
 
   server.registerTool(
+    'network_info',
+    {
+      title: 'Ringkasan jaringan',
+      description: 'Hostname + alamat IPv4 lokal (non-loopback), gateway default, dan DNS server. Buat cek IP LAN cepat tanpa ipconfig.',
+      inputSchema: z.object({})
+    },
+    async () => {
+      const raw = await ps(`
+$ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -ne '127.0.0.1' -and $_.IPAddress -notlike '169.254.*' } | ForEach-Object { "$($_.IPAddress)/$($_.PrefixLength) ($($_.InterfaceAlias))" })
+$gw = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty NextHop
+$dns = @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.ServerAddresses.Count -gt 0 } | ForEach-Object { $_.ServerAddresses } | Sort-Object -Unique)
+ConvertTo-Json -InputObject ([pscustomobject]@{ hostname = $env:COMPUTERNAME; ips = $ips; gateway = $gw; dns = $dns }) -Compress`);
+      const d = JSON.parse(raw);
+      const lines = [`hostname: ${d.hostname}`, ...d.ips.map((ip) => `IPv4: ${ip}`)];
+      if (d.gateway) lines.push(`gateway: ${d.gateway}`);
+      if (d.dns && d.dns.length) lines.push(`DNS: ${d.dns.join(', ')}`);
+      return ok(lines.join('\n'));
+    }
+  );
+
+  server.registerTool(
     'screenshot',
     {
       title: 'Screenshot desktop',
