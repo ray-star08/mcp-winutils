@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'network_info', 'notify', 'screenshot', 'screenshot_window', 'system_info', 'top_processes']);
+assert.deepEqual(names, ['battery', 'clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'network_info', 'notify', 'screenshot', 'screenshot_window', 'system_info', 'top_processes']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -133,6 +133,11 @@ const netOut = (await client.callTool({ name: 'network_info', arguments: {} })).
 assert.match(netOut, /hostname: \S+/, 'network_info harus melaporkan hostname');
 assert.match(netOut, /IPv4: \d+\.\d+\.\d+\.\d+/, 'network_info harus melaporkan IPv4');
 console.log(`network_info ok (${netOut.split('\n')[0]})`);
+
+// battery: laptop ini ada baterai → format charge% (status).
+const batOut = (await client.callTool({ name: 'battery', arguments: {} })).content[0].text;
+assert.match(batOut, /battery: \d+% \((on AC|discharging|full|low|critical)[^)]*\)/, 'battery harus melaporkan charge + status');
+console.log(`battery ok (${batOut})`);
 
 // kill_process: bunuh notepad lewat nama (plus akhiran .exe), lalu kasus negatif.
 ps('Start-Process notepad');
