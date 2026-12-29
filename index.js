@@ -166,6 +166,33 @@ ConvertTo-Json -InputObject ([pscustomobject]@{ hostname = $env:COMPUTERNAME; ip
   );
 
   server.registerTool(
+    'battery',
+    {
+      title: 'Status baterai',
+      description: 'Persentase charge + status (on AC / discharging / full / low / critical). Saat discharging ikut estimasi sisa waktu. Desktop tanpa baterai balikan pesan jelas.',
+      inputSchema: z.object({})
+    },
+    async () => {
+      const raw = await ps(`
+$b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $b) { 'NO_BATTERY'; exit 0 }
+$status = switch ([int]$b.BatteryStatus) { 1 {'discharging'} 2 {'on AC'} 3 {'full'} 4 {'low'} 5 {'critical'} default {"kode $($b.BatteryStatus)"} }
+$est = $null
+if ([int]$b.BatteryStatus -eq 1 -and [int]$b.EstimatedRunTime -gt 0 -and [int]$b.EstimatedRunTime -lt 71582788) { $est = [int]$b.EstimatedRunTime }
+ConvertTo-Json -InputObject ([pscustomobject]@{ charge = [int]$b.EstimatedChargeRemaining; status = $status; estMin = $est }) -Compress`);
+      if (raw === 'NO_BATTERY') return ok('battery: tidak ada baterai (desktop)');
+      const d = JSON.parse(raw);
+      let extra = '';
+      if (d.estMin) {
+        const h = Math.floor(d.estMin / 60);
+        const m = d.estMin % 60;
+        extra = `, ~${h > 0 ? `${h}j ` : ''}${m}m lagi`;
+      }
+      return ok(`battery: ${d.charge}% (${d.status}${extra})`);
+    }
+  );
+
+  server.registerTool(
     'screenshot',
     {
       title: 'Screenshot desktop',
