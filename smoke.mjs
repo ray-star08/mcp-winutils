@@ -22,7 +22,7 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name).sort();
-assert.deepEqual(names, ['battery', 'clipboard_read', 'clipboard_write', 'disk_usage', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'network_info', 'notify', 'screenshot', 'screenshot_window', 'system_info', 'top_processes']);
+assert.deepEqual(names, ['battery', 'clipboard_read', 'clipboard_write', 'disk_usage', 'env', 'focus_window', 'kill_port', 'kill_process', 'list_ports', 'list_windows', 'network_info', 'notify', 'screenshot', 'screenshot_window', 'system_info', 'top_processes']);
 console.log('tools:', names.join(', '));
 
 const original = (await client.callTool({ name: 'clipboard_read', arguments: {} })).content[0].text;
@@ -138,6 +138,15 @@ console.log(`network_info ok (${netOut.split('\n')[0]})`);
 const batOut = (await client.callTool({ name: 'battery', arguments: {} })).content[0].text;
 assert.match(batOut, /battery: \d+% \((on AC|discharging|full|low|critical)[^)]*\)/, 'battery harus melaporkan charge + status');
 console.log(`battery ok (${batOut})`);
+
+// env: TEMP terisi, nama ngawur = (tidak diset), tanpa arg = error.
+const envOut = (await client.callTool({ name: 'env', arguments: { name: 'TEMP' } })).content[0].text;
+assert.match(envOut, /env TEMP: [A-Za-z]:\\/, 'env TEMP harus path');
+const envMissing = (await client.callTool({ name: 'env', arguments: { name: 'TIDAK_ADA_XYZ_123' } })).content[0].text;
+assert.equal(envMissing, 'env TIDAK_ADA_XYZ_123: (tidak diset)', 'env tidak ada harus (tidak diset)');
+const envNoArg = await client.callTool({ name: 'env', arguments: {} });
+assert.equal(envNoArg.isError, true, 'env tanpa name harus isError');
+console.log('env ok (TEMP + tidak diset + negatif)');
 
 // kill_process: bunuh notepad lewat nama (plus akhiran .exe), lalu kasus negatif.
 ps('Start-Process notepad');

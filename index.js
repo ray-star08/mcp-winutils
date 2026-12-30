@@ -166,6 +166,24 @@ ConvertTo-Json -InputObject ([pscustomobject]@{ hostname = $env:COMPUTERNAME; ip
   );
 
   server.registerTool(
+    'env',
+    {
+      title: 'Baca environment variable',
+      description: 'Baca satu environment variable proses ini (scope Process, tidak case-sensitive). Balikannya nilai, atau "(tidak diset)" kalau kosong/absen.',
+      inputSchema: z.object({
+        name: z.string().describe('Nama variable, mis. TEMP atau JAVA_HOME')
+      })
+    },
+    async ({ name }) => {
+      const raw = await ps(`${psVar('n', name)}
+$v = [Environment]::GetEnvironmentVariable($n)
+if ($null -eq $v -or $v -eq '') { 'EMPTY_SENTINEL' } else { $v }`);
+      if (raw === 'EMPTY_SENTINEL') return ok(`env ${name}: (tidak diset)`);
+      return ok(`env ${name}: ${raw}`);
+    }
+  );
+
+  server.registerTool(
     'battery',
     {
       title: 'Status baterai',
