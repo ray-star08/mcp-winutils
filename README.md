@@ -11,6 +11,7 @@ Repo ini juga kendaraan commit harian: tiap hari nambah/perbaiki tool yang **ben
 | `notify` | Toast notification Windows (penanda tugas panjang selesai) |
 | `clipboard_read` | Baca clipboard: teks, atau metadata gambar (opsional `save_to` untuk simpan ke file) |
 | `battery` | Status baterai (charge % + on AC/discharging + estimasi) |
+| `env` | Baca environment variable (`env NAME`) |
 | `clipboard_write` | Tulis clipboard |
 | `network_info` | Hostname + IPv4 lokal + gateway + DNS |
 | `screenshot` | Tangkap seluruh layar ke PNG (opsional `save_to`) |
